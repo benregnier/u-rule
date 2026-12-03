@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Assembly U-Factor Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for architects and envelope consultants
+   IDEA an architectural wall-section detail sheet with a temperature overlay
+   PICTURE live section of the assembly, hatched by material, with temperature and dew-point lines drawn over it
+   COLOUR white sheet, ink, insulation pink as the dominant field, blue for temperature, red for risk
+   TYPE Archivo 800 display + Archivo text
+   LAYOUT laptop: result and section on the left (sticky), editor on the right; phone: title, result, section, editor, slim sticky U bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121315);--ink:light-dark(#16181b,#eceef0);--mute:light-dark(#585e66,#a6acb3);--line:light-dark(#d6d9dd,#32363c);--panel:light-dark(#f5f5f4,#1b1d20);--pk:light-dark(#f4aebf,#b86c7e);--pk2:light-dark(#fde3e9,#4a2b33);--band:light-dark(#f8c4cf,#3b1f27);--bandink:light-dark(#2e0f18,#f8d9df);--blue:light-dark(#1f4fd6,#8aabff);--red:light-dark(#c8291c,#ff7d6e);--gy:light-dark(#c4c7cb,#5a5f66);--gy2:light-dark(#e7e8ea,#3a3e44);--wd:light-dark(#dcbc8c,#8a6c44);--br:light-dark(#cf9172,#8e5a44);--mw:light-dark(#e6d6b3,#62553e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1{font-weight:800;font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h2{font-size:20px;line-height:1.2;margin:0;letter-spacing:-.01em}
+p{margin:0}
+.top{background:var(--band);color:var(--bandink);padding:22px max(4vw,16px);display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-end;justify-content:space-between}
+.top p{margin-top:6px;max-width:62ch}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools select{width:auto;max-width:100%}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 14px;border:1px solid var(--ink);background:var(--bg);border-radius:6px;cursor:pointer;white-space:nowrap}
+button:hover{background:var(--panel)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+.ib{min-width:44px;padding:0;border-color:var(--line)}
+select,input,textarea{min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 10px;width:100%}
+textarea{padding:10px;min-height:110px;font-size:14px;resize:vertical}
+input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:3px}
+#bar{display:none}
+.wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px;padding:26px max(4vw,16px) 56px;max-width:1320px;margin:0 auto}
+.res{position:sticky;top:12px;align-self:start;display:grid;gap:14px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:14px 22px;border-bottom:2px solid var(--ink);padding-bottom:14px}
+.k{font-size:14px;color:var(--mute)}
+.u{font-weight:800;font-size:clamp(48px,6.4vw,72px);line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.u2{font-weight:800;font-size:clamp(32px,3.6vw,44px);line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.sub{font-size:14px;color:var(--mute);margin-top:4px}
+.pass{color:var(--blue);font-weight:600}.fail{color:var(--red);font-weight:600}
+.fig{position:relative;min-height:330px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Archivo,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+svg .ln{fill:var(--ink);font-weight:600}
+.leg{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:14px}
+.leg li{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:8px;padding:3px 0;border-bottom:1px solid var(--line)}
+.leg b{font-variant-numeric:tabular-nums;font-weight:600}
+.leg span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.msgs{display:grid;gap:8px;font-size:14px}
+.msgs p{padding-left:12px;border-left:3px solid var(--line)}
+.msgs .warn{border-color:var(--red)}
+.ed{display:grid;gap:30px}
+.sec{display:grid;gap:12px}
+.hd{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:10px 12px}
+ol.cards,ul.brs{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.card{border:1px solid var(--line);border-left:6px solid var(--c,var(--line));border-radius:8px;padding:10px 12px;display:grid;gap:10px;background:var(--bg)}
+.r1{display:grid;grid-template-columns:2em minmax(0,1fr) repeat(4,44px);gap:6px;align-items:center}
+.num{font-weight:800;font-size:18px;text-align:center}
+.lr{font-size:14px;color:var(--mute)}
+.lr b{color:var(--ink);font-weight:600}
+.brow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) 44px;gap:8px;align-items:end;border-bottom:1px solid var(--line);padding-bottom:10px}
+.empty{color:var(--mute);font-size:15px;padding:10px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:nth-child(2),td:nth-child(2){text-align:left;white-space:normal}
+th{font-weight:600;color:var(--mute);font-size:13px}
+tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
+.f{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.f code{color:var(--ink)}
+details{border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details ul{padding-left:18px;font-size:15px;margin:8px 0 0}
+details li{margin-bottom:6px}
+a{color:var(--blue)}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{position:static}#bar{display:flex;position:sticky;top:0;z-index:5;gap:14px;flex-wrap:wrap;padding:8px max(4vw,16px);background:var(--ink);color:var(--bg);font-weight:600;font-variant-numeric:tabular-nums}}
+@media(max-width:600px){.fig{min-height:280px}.brow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.brow .bn{grid-column:1/-1}.r1{grid-template-columns:1.6em minmax(0,1fr) 44px 44px}.r1 [data-a=dup],.r1 [data-a=up]{display:none}th,td{padding:6px 4px}}
+</style></head><body>
+<header class="top">
+ <div><h1>Assembly U-factor calculator</h1><p>Layer-by-layer U-factors with wood and steel framing, thermal bridges (ψ and χ) and a dew-point check. Values are typical; verify against product data.</p></div>
+ <div class="tools">
+  <label for="preset" style="margin:0;color:inherit">Start from</label>
+  <select id="preset"><option value="">Choose a preset…</option><option value="steel">Steel stud + mineral wool CI</option><option value="wood">2x6 wood stud + polyiso CI</option><option value="roof">Low-slope roof over steel deck</option><option value="mass">Concrete wall + interior furred steel stud</option><option value="blank">Blank assembly</option></select>
+  <button id="undo">Undo</button><button id="copyRep">Copy report</button>
+ </div>
+</header>
+<div id="bar"><span id="barU"></span><span id="barO"></span></div>
+<main class="wrap">
+ <section class="res" aria-label="Results">
+  <div class="big">
+   <div><div class="k">Clear-field U-factor, Btu/h·ft²·°F</div><div class="u" id="uC">–</div><div class="sub" id="uCs"></div></div>
+   <div><div class="k">Overall, with thermal bridges</div><div class="u2" id="uO">–</div><div class="sub" id="uOs"></div></div>
+  </div>
+  <div class="fig" id="figw"><svg id="sec" role="img" aria-label="Assembly section, exterior on the left, with temperature profile"></svg></div>
+  <ol class="leg" id="leg"></ol>
+  <div class="msgs" id="msgs"></div>
+ </section>
+
+ <div class="ed">
+  <section class="sec" aria-labelledby="h-asm">
+   <h2 id="h-asm">Assembly</h2>
+   <div class="g">
+    <div style="grid-column:1/-1"><label for="s-name">Name</label><input id="s-name" data-s="name"></div>
+    <div><label for="s-type">Type</label><select id="s-type" data-s="type"><option value="wall">Wall</option><option value="roof">Roof / ceiling</option><option value="floor">Floor</option></select></div>
+    <div><label for="s-meth">Framing method</label><select id="s-meth" data-s="meth"><option value="pp">Parallel path</option><option value="iso">Isothermal planes</option></select></div>
+    <div><label for="s-ri">Inside air film</label><select id="s-ri" data-s="ri"><option value="0.68">Heat flow horizontal, R-0.68</option><option value="0.61">Heat flow up, R-0.61</option><option value="0.92">Heat flow down, R-0.92</option></select></div>
+    <div><label for="s-ro">Outside air film</label><select id="s-ro" data-s="ro"><option value="0.17">Exposed, 15 mph, R-0.17</option><option value="0.25">Summer, 7.5 mph, R-0.25</option><option value="0.68">Behind ventilated cladding, R-0.68</option></select></div>
+    <div><label for="s-target">Target max U (0 = none)</label><input id="s-target" type="number" step="0.001" min="0" data-s="target"></div>
+   </div>
+  </section>
+
+  <section class="sec" aria-labelledby="h-lay">
+   <div class="hd"><h2 id="h-lay">Layers, exterior to interior</h2><button id="addL">Add layer</button></div>
+   <ol class="cards" id="layers"></ol>
+  </section>
+
+  <section class="sec" aria-labelledby="h-br">
+   <div class="hd"><h2 id="h-br">Thermal bridges</h2><div class="tools"><button id="addLin">Add linear ψ</button><button id="addPt">Add point χ</button></div></div>
+   <div class="g"><div><label for="s-area">Opaque area these apply to, ft²</label><input id="s-area" type="number" min="0" step="1" data-s="area"></div></div>
+   <ul class="brs" id="brs"></ul>
+   <p class="note">U overall = U clear field + (Σψ·L + Σχ·n) ÷ A. Take ψ and χ from <a href="https://thermalenvelope.ca">ThermalEnvelope.ca</a> or the BC Hydro BETB Guide. The preset bridge value is a placeholder, not catalog data.</p>
+  </section>
+
+  <section class="sec" aria-labelledby="h-cond">
+   <h2 id="h-cond">Dew-point check conditions</h2>
+   <div class="g">
+    <div><label for="s-tin">Indoor, °F</label><input id="s-tin" type="number" step="1" data-s="tin"></div>
+    <div><label for="s-rh">Indoor RH, %</label><input id="s-rh" type="number" step="1" min="1" max="100" data-s="rh"></div>
+    <div><label for="s-tout">Outdoor design, °F</label><input id="s-tout" type="number" step="1" data-s="tout"></div>
+   </div>
+  </section>
+
+  <section class="sec" aria-labelledby="h-wk">
+   <h2 id="h-wk">Worked calculation</h2>
+   <div class="scroll"><table id="wk"></table></div>
+   <p class="f" id="formula"></p>
+  </section>
+
+  <section class="sec" aria-labelledby="h-sv">
+   <h2 id="h-sv">Save and load</h2>
+   <p class="note">Your work is kept in this browser. To keep it elsewhere, copy the JSON and paste it back here later, or load a saved .json file.</p>
+   <textarea id="js" aria-label="Assembly JSON" spellcheck="false" placeholder="Paste a saved assembly here"></textarea>
+   <div class="tools"><button id="cpJ">Copy JSON</button><button id="ldJ">Load from box</button><label for="fileJ" style="margin:0"><span class="note">or open a file</span></label><input id="fileJ" type="file" accept=".json,application/json" style="width:auto;min-height:0;border:0;padding:0"></div>
+   <p class="note" id="svmsg" role="status"></p>
+  </section>
+
+  <details>
+   <summary>Method, values and sources</summary>
+   <ul>
+    <li><b>Parallel path</b> (ASHRAE Fundamentals Ch. 27; Title 24 JA4) adds the framing and cavity paths by area. It suits wood framing. <b>Isothermal planes</b> averages each framed layer first, and gives lower R where conductive layers spread heat sideways.</li>
+    <li><b>Steel studs</b> use the effective-R correction factors from IECC / ASHRAE 90.1 Table A9.2-2 (for example, 3½" studs at 16" o.c. with R-13 gives R-6.0), interpolated by cavity R. 90.1-2022 addendum aw adds a newer steel-wall method; for Title 24 submittals, confirm with CBECC's assembly calculator or JA4.</li>
+    <li><b>Materials</b> are typical values from ASHRAE Fundamentals Ch. 26 and common product literature. Polyiso uses R-5.7/in with no cold-temperature derating. CMU values are rough; use JA4 Table 4.3.5 for compliance.</li>
+    <li><b>Ventilated rainscreens:</b> leave out the layers outboard of a ventilated cavity and use the R-0.68 outside film.</li>
+    <li><b>Dew point</b> is checked on steady-state interface temperatures only. It flags where to look, not whether moisture will accumulate; use a Glaser or WUFI analysis for that.</li>
+   </ul>
+  </details>
+ </div>
+</main>
+<script>
+/*CALC*/
+const SF={'3.5-16':[[11,.50],[13,.46],[15,.43]],'3.5-24':[[11,.60],[13,.55],[15,.52]],'6-16':[[19,.37],[21,.35]],'6-24':[[19,.45],[21,.43]],'8-16':[[25,.31]],'8-24':[[25,.38]]};
+function lr(l){return l.mode==='in'?(+l.rpi||0)*(+l.t||0):(+l.r||0)}
+function sF(l,R){const tb=SF[l.sd+'-'+l.ss];if(!tb)return 1;if(R<=tb[0][0])return tb[0][1];for(let i=1;i<tb.length;i++){if(R<=tb[i][0]){const a=tb[i-1],b=tb[i];return a[1]+(b[1]-a[1])*(R-a[0])/(b[0]-a[0])}}return tb[tb.length-1][1]}
+function par(f,rf,rc){if((f>0&&rf<=0)||(f<1&&rc<=0))return 0;return 1/((f>0?f/rf:0)+(f<1?(1-f)/rc:0))}
+function dew(tf,rh){const t=(tf-32)/1.8,a=17.62,b=243.12,g=Math.log(Math.max(rh,1)/100)+a*t/(b+t);return b*g/(a-g)*1.8+32}
+function prof(rs,ri,ro,tin,tout){const Rt=ri+ro+rs.reduce((a,b)=>a+b,0);const q=(tin-tout)/Math.max(Rt,1e-6);let x=tout+q*ro;const T=[x];rs.forEach(r=>{x+=q*r;T.push(x)});return T}
+function calc(s){
+ const ri=+s.ri||0,ro=+s.ro||0;
+ const rows=s.layers.map(l=>{const R=lr(l);let rc=R,rf=R,f=0,F=null;
+  if(l.fr==='steel'){F=sF(l,R);const e=+l.ov>0?+l.ov:F*R;rc=rf=e}
+  else if(l.fr==='wood'){f=Math.min(Math.max(+l.frac||0,0),100)/100;rf=(+l.rpif||0)*(+l.t||0)}
+  return{R,rc,rf,f,F,iso:f>0?par(f,rf,rc):rc}});
+ const fi=rows.map((r,i)=>r.f>0?i:-1).filter(i=>i>=0).slice(0,6);
+ const paths=[];let U=0;
+ if(s.meth==='iso'){const R=ri+ro+rows.reduce((t,r)=>t+r.iso,0);U=1/Math.max(R,1e-6);paths.push({a:1,R})}
+ else{for(let m=0;m<(1<<fi.length);m++){let a=1,R=ri+ro;rows.forEach((r,i)=>{const j=fi.indexOf(i);if(j<0){R+=r.rc;return}const on=(m>>j)&1;a*=on?r.f:1-r.f;R+=on?r.rf:r.rc});if(a>0){paths.push({a,R});U+=a/Math.max(R,1e-6)}}}
+ const q=s.br.reduce((t,b)=>t+(+b.v||0)*(+b.q||0)*(b.k==='lin'?(b.u==='si'?.5778:1):(b.u==='si'?1.8956:1)),0);
+ const A=+s.area||0,Ub=A>0?q/A:0;
+ const tin=+s.tin,tout=+s.tout;
+ const tc=prof(rows.map(r=>r.rc),ri,ro,tin,tout);
+ const tf=fi.length?prof(rows.map(r=>r.f>0?r.rf:r.rc),ri,ro,tin,tout):null;
+ const td=dew(tin,+s.rh||50);
+ return{rows,U,paths,Ub,Uo:U+Ub,tc,tf,td,ri,ro,heat:tin>tout,framed:fi.length>0,steel:rows.some(r=>r.F!=null),
+  Rcav:ri+ro+rows.reduce((t,r)=>t+r.rc,0)}
+}
+/*END*/
+{
+const $=q=>document.querySelector(q);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const G=[
+ ['Cladding and air spaces',[['stucco','Cement stucco','in',.20,0,.875,'clad'],['brick','Face brick','in',.11,0,3.625,'brick'],['stone','Stone veneer','in',.08,0,1.5,'conc'],['fcs','Fiber-cement siding','fix',0,.15,.3125,'clad'],['wsid','Wood bevel siding','fix',0,.80,.5,'wood'],['mpan','Metal panel','fix',0,0,.06,'metal'],['air','Air space ¾", non-reflective','fix',0,.90,.75,'air'],['airv','Ventilated rainscreen cavity','fix',0,0,1,'air']]],
+ ['Sheathing and membranes',[['egyp','Exterior gypsum sheathing ⅝"','fix',0,.56,.625,'gyp'],['ply','Plywood','in',1.25,0,.5,'wood'],['osb','OSB','in',1.42,0,.4375,'wood'],['wrb','WRB / air barrier membrane','fix',0,0,.04,'memb']]],
+ ['Continuous insulation',[['piso','Polyiso board','in',5.7,0,2,'rigid'],['xps','XPS board','in',5.0,0,2,'rigid'],['eps','EPS board, Type II','in',4.0,0,2,'rigid'],['gps','Graphite PS board','in',4.7,0,2,'rigid'],['mwb','Mineral wool board','in',4.2,0,2,'mw'],['ccspf','Closed-cell spray foam','in',6.5,0,2,'spray']]],
+ ['Cavity insulation',[['fg11','Fiberglass batt R-11','fix',0,11,3.5,'batt'],['fg13','Fiberglass batt R-13','fix',0,13,3.5,'batt'],['fg15','Fiberglass batt R-15','fix',0,15,3.5,'batt'],['fg19','Fiberglass batt R-19 (6¼")','fix',0,19,6.25,'batt'],['fg21','Fiberglass batt R-21','fix',0,21,5.5,'batt'],['fg25','Fiberglass batt R-25 (8")','fix',0,25,8,'batt'],['mw15','Mineral wool batt R-15','fix',0,15,3.5,'mw'],['mw23','Mineral wool batt R-23','fix',0,23,5.5,'mw'],['ocspf','Open-cell spray foam','in',3.7,0,3.5,'spray'],['cell','Dense-pack cellulose','in',3.6,0,3.5,'mw'],['lffg','Loose-fill fiberglass','in',2.5,0,10,'batt'],['cav','Empty cavity','fix',0,1.0,3.5,'air']]],
+ ['Structure',[['conc','Normal-weight concrete','in',.08,0,8,'conc'],['ltc','Lightweight concrete','in',.20,0,3.25,'conc'],['cmu','CMU 8", ungrouted (about)','fix',0,1.1,7.625,'conc'],['cmug','CMU 8", fully grouted (about)','fix',0,.8,7.625,'conc'],['lum','Softwood lumber','in',1.25,0,1.5,'wood'],['clt','CLT / mass timber','in',1.25,0,4.125,'wood'],['deck','Steel deck','fix',0,0,1.5,'metal']]],
+ ['Interior and roofing',[['gyp12','Gypsum board ½"','fix',0,.45,.5,'gyp'],['gyp58','Gypsum board ⅝"','fix',0,.56,.625,'gyp'],['vr','Vapor retarder','fix',0,0,.02,'memb'],['memb','Roof membrane, single-ply','fix',0,0,.06,'memb'],['cover','Gypsum cover board ½"','fix',0,.45,.5,'gyp'],['custom','Custom material','in',1,0,1,'rigid']]]];
+const MAT={};G.forEach(([g,a])=>a.forEach(([id,name,mode,rpi,r,t,pat])=>MAT[id]={name,mode,rpi,r,t,pat}));
+const COL={batt:'var(--pk)',rigid:'var(--pk2)',spray:'var(--pk2)',mw:'var(--mw)',conc:'var(--gy)',gyp:'var(--gy2)',wood:'var(--wd)',clad:'var(--gy)',brick:'var(--br)',air:'var(--line)',metal:'var(--ink)',memb:'var(--mute)'};
+const L=(m,o)=>Object.assign({m},MAT[m],{fr:'none',frac:25,rpif:1.25,sd:'6',ss:'16',ov:0},o||{});
+const base={type:'wall',ri:.68,ro:.17,meth:'pp',target:0,tin:70,tout:35,rh:50,area:1000,br:[]};
+const P={
+ steel:()=>Object.assign({},base,{name:'Steel stud wall, mineral wool CI',layers:[L('stucco'),L('mwb',{t:2}),L('wrb'),L('egyp'),L('fg21',{fr:'steel',sd:'6',ss:'16'}),L('gyp58')],br:[{n:'Floor slab edge (placeholder value)',k:'lin',v:.30,q:120,u:'si'}],target:.064}),
+ wood:()=>Object.assign({},base,{name:'2x6 wood stud wall, polyiso CI',layers:[L('stucco'),L('wrb'),L('piso',{t:1}),L('ply'),L('fg21',{fr:'wood',frac:25}),L('gyp12')]}),
+ roof:()=>Object.assign({},base,{name:'Low-slope roof, polyiso over steel deck',type:'roof',ri:.61,layers:[L('memb'),L('cover'),L('piso',{t:4}),L('deck')]}),
+ mass:()=>Object.assign({},base,{name:'Concrete wall, interior furred steel stud',layers:[L('conc'),L('fg13',{fr:'steel',sd:'3.5',ss:'16'}),L('gyp58')]}),
+ blank:()=>Object.assign({},base,{name:'New assembly',layers:[L('gyp12')]})
+};
+let st,R,hist=[],tm;
+try{const j=JSON.parse(localStorage.getItem('ufc-v1'));if(j&&Array.isArray(j.layers))st=j}catch(e){}
+if(!st)st=P.steel();
+const fx=(v,d)=>Number.isFinite(v)?v.toFixed(d):'–';
+const deg=v=>fx(v,0)+'°F';
+function opts(sel){return G.map(([g,a])=>`<optgroup label="${g}">${a.map(x=>`<option value="${x[0]}"${x[0]===sel?' selected':''}>${esc(x[1])}</option>`).join('')}</optgroup>`).join('')}
+function rLayers(){
+ const n=st.layers.length;
+ $('#layers').innerHTML=n?st.layers.map((l,i)=>`<li class="card" data-i="${i}" style="--c:${COL[l.pat]||'var(--line)'}">
+  <div class="r1"><span class="num">${i+1}</span><select data-k="m" aria-label="Material, layer ${i+1}">${opts(l.m)}</select>
+  <button class="ib" data-a="up" aria-label="Move layer ${i+1} out"${i?'':' disabled'}>↑</button><button class="ib" data-a="dn" aria-label="Move layer ${i+1} in"${i<n-1?'':' disabled'}>↓</button><button class="ib" data-a="dup" aria-label="Duplicate layer ${i+1}">⧉</button><button class="ib" data-a="del" aria-label="Delete layer ${i+1}">×</button></div>
+  <div class="g">${l.m==='custom'?`<div><label for="nm${i}">Name</label><input id="nm${i}" data-k="name" value="${esc(l.name)}"></div><div><label for="md${i}">Basis</label><select id="md${i}" data-k="mode"><option value="in"${l.mode==='in'?' selected':''}>R per inch</option><option value="fix"${l.mode==='fix'?' selected':''}>Fixed R</option></select></div>`:''}
+   <div><label for="t${i}">Thickness, in</label><input id="t${i}" type="number" step="0.125" min="0" data-k="t" value="${esc(l.t)}"></div>
+   <div><label for="v${i}">${l.mode==='in'?'R per inch':'Rated R'}</label><input id="v${i}" type="number" step="0.01" min="0" data-k="${l.mode==='in'?'rpi':'r'}" value="${esc(l.mode==='in'?l.rpi:l.r)}"></div>
+   <div><label for="f${i}">Framing</label><select id="f${i}" data-k="fr"><option value="none"${l.fr==='none'?' selected':''}>None</option><option value="wood"${l.fr==='wood'?' selected':''}>Wood / generic</option><option value="steel"${l.fr==='steel'?' selected':''}>Steel stud</option></select></div>
+   ${l.fr==='wood'?`<div><label for="fa${i}">Framing share, %</label><input id="fa${i}" type="number" step="1" min="0" max="100" data-k="frac" value="${esc(l.frac)}"></div><div><label for="fr${i}">Framing R per inch</label><input id="fr${i}" type="number" step="0.01" min="0" data-k="rpif" value="${esc(l.rpif)}"></div>`:''}
+   ${l.fr==='steel'?`<div><label for="sd${i}">Stud depth</label><select id="sd${i}" data-k="sd">${['3.5','6','8'].map(v=>`<option value="${v}"${l.sd===v?' selected':''}>${v}"</option>`).join('')}</select></div><div><label for="ss${i}">Spacing</label><select id="ss${i}" data-k="ss">${['16','24'].map(v=>`<option value="${v}"${l.ss===v?' selected':''}>${v}" o.c.</option>`).join('')}</select></div><div><label for="ov${i}">Effective R override</label><input id="ov${i}" type="number" step="0.1" min="0" data-k="ov" value="${esc(l.ov||0)}"></div>`:''}
+  </div><div class="lr" id="lr${i}"></div></li>`).join(''):'<li class="empty">No layers yet. Add one, or start from a preset.</li>';
+}
+function rBr(){
+ $('#brs').innerHTML=st.br.length?st.br.map((b,i)=>{const lin=b.k==='lin';return `<li class="brow" data-i="${i}">
+  <div class="bn"><label for="bn${i}">${lin?'Linear bridge ψ':'Point bridge χ'}</label><input id="bn${i}" data-k="n" value="${esc(b.n)}"></div>
+  <div><label for="bv${i}">Value</label><input id="bv${i}" type="number" step="0.001" min="0" data-k="v" value="${esc(b.v)}"></div>
+  <div><label for="bu${i}">Units</label><select id="bu${i}" data-k="u"><option value="si"${b.u==='si'?' selected':''}>${lin?'W/m·K':'W/K'}</option><option value="ip"${b.u==='ip'?' selected':''}>${lin?'Btu/h·ft·°F':'Btu/h·°F'}</option></select></div>
+  <div><label for="bq${i}">${lin?'Length, ft':'Count'}</label><input id="bq${i}" type="number" step="1" min="0" data-k="q" value="${esc(b.q)}"></div>
+  <button class="ib" data-a="bdel" aria-label="Delete bridge ${i+1}">×</button></li>`}).join(''):'<li class="empty">No thermal bridges. Add slab edges, parapets, window perimeters or girts to get an overall U.</li>';
+}
+function rSet(){document.querySelectorAll('[data-s]').forEach(el=>{el.value=String(st[el.dataset.s]??'')})}
+function upd(){
+ R=calc(st);const c=R,U=c.U,ok=U>0&&Number.isFinite(U);
+ $('#uC').textContent=ok?fx(U,3):'–';
+ $('#uCs').textContent=ok?`R-${fx(1/U,1)} effective · ${fx(U*5.6783,3)} W/m²K · RSI ${fx(.17611/U,2)}`:'';
+ const hasB=st.br.length>0&&c.Ub>0;
+ $('#uO').textContent=hasB?fx(c.Uo,3):fx(U,3);
+ let os=hasB?`R-${fx(1/c.Uo,1)} effective · bridges add ${fx(c.Ub/c.Uo*100,0)}% of heat flow`:'No thermal bridges entered';
+ $('#uOs').innerHTML=esc(os)+(st.target>0?`<br><span class="${c.Uo<=st.target?'pass':'fail'}">${c.Uo<=st.target?'Meets':'Misses'} target U-${esc(fx(+st.target,3))}${c.Uo<=st.target?'':' by '+fx(c.Uo-st.target,3)}</span>`:'');
+ $('#barU').textContent=`U-${fx(U,3)} · R-${fx(1/U,1)} eff`;$('#barO').textContent=hasB?`Overall U-${fx(c.Uo,3)}`:'';
+ st.layers.forEach((l,i)=>{const r=c.rows[i],e=$('#lr'+i);if(!e)return;
+  e.innerHTML=l.fr==='steel'?`Rated R-${fx(r.R,2)} → <b>effective R-${fx(r.rc,2)}</b>${+l.ov>0?' (override)':' (F = '+fx(r.F,2)+')'}`:l.fr==='wood'?`Cavity <b>R-${fx(r.rc,2)}</b> · framing <b>R-${fx(r.rf,2)}</b> over ${fx(r.f*100,0)}%`:`<b>R-${fx(r.R,2)}</b>`});
+ $('#leg').innerHTML=st.layers.map((l,i)=>`<li><b>${i+1}</b><span>${esc(l.name)}${l.fr!=='none'?' + '+(l.fr==='steel'?'steel':'wood')+' framing':''}</span><span>${esc(fx(+l.t,3).replace(/\.?0+$/,''))}" · R-${fx(c.rows[i].f>0?c.rows[i].iso:c.rows[i].rc,2)}</span></li>`).join('');
+ // messages
+ const m=[];const lab=k=>k===0?'the exterior surface':k===st.layers.length?'the interior surface':`the interface between layers ${k} and ${k+1}`;
+ if(!c.heat)m.push(['','Outdoor is at or above indoor, so the dew-point check (heating season) is skipped.']);
+ else{const chk=(T,nm)=>{let k=-1;for(let i=T.length-1;i>=0;i--)if(T[i]<c.td){k=i;break}return k<0?null:`On the ${nm}, ${lab(k)} reaches ${deg(T[k])}, below the indoor dew point of ${deg(c.td)}. Check vapor control there.`;};
+  const a=chk(c.tc,'cavity path'),b=c.tf?chk(c.tf,'framing path'):null;
+  if(a)m.push(['warn',a]);if(b)m.push(['warn',b]);
+  if(!a&&!b)m.push(['',`Every interface stays above the indoor dew point of ${deg(c.td)} (${st.tin}°F, ${st.rh}% RH).`]);}
+ if(c.framed&&ok)m.push(['',`Framing cuts the cavity-path R-${fx(c.Rcav,1)} to R-${fx(1/U,1)} for the whole assembly (${fx((1-1/U/c.Rcav)*100,0)}% loss).`]);
+ if(c.steel)m.push(['','Steel framing uses the IECC / 90.1 correction factors. For Title 24, confirm against CBECC or JA4.']);
+ const iv=st.layers.findIndex(l=>l.m==='airv');if(iv>0&&(st.layers.slice(0,iv).some((l,i)=>c.rows[i].R>0)||+st.ro!==.68))m.push(['warn','With a ventilated cavity, remove the layers outboard of it and set the outside film to R-0.68.']);
+ $('#msgs').innerHTML=m.map(([k,t])=>`<p class="${k}">${esc(t)}</p>`).join('');
+ // worked table
+ const fr=c.framed,iso=st.meth==='iso'&&fr;
+ let h=`<thead><tr><th>#</th><th>Layer</th><th>t, in</th><th>R cavity path</th>${fr?`<th>${iso?'R averaged':'R framing path'}</th>`:''}</tr></thead><tbody>`;
+ const row=(a,b,t,x,y)=>`<tr><td>${a}</td><td>${esc(b)}</td><td>${t}</td><td>${x}</td>${fr?`<td>${y}</td>`:''}</tr>`;
+ h+=row('','Outside air film','',fx(c.ro,2),fx(c.ro,2));
+ st.layers.forEach((l,i)=>{const r=c.rows[i];h+=row(i+1,l.name,esc(+l.t),fx(r.rc,2),fx(iso?r.iso:(r.f>0?r.rf:r.rc),2))});
+ h+=row('','Inside air film','',fx(c.ri,2),fx(c.ri,2));
+ const Rf=c.ri+c.ro+c.rows.reduce((t,r)=>t+(iso?r.iso:(r.f>0?r.rf:r.rc)),0);
+ h+=`<tr class="tot"><td></td><td>Total R</td><td>${fx(st.layers.reduce((a,l)=>a+(+l.t||0),0),2)}</td><td>${fx(c.Rcav,2)}</td>${fr?`<td>${fx(Rf,2)}</td>`:''}</tr></tbody>`;
+ $('#wk').innerHTML=h;
+ let f=st.meth==='iso'||!fr?`U = 1 ÷ ${fx(c.paths[0]?c.paths[0].R:0,2)} = <code>${fx(U,4)}</code>`:`U = ${c.paths.map(p=>`${fx(p.a,3)} ÷ ${fx(p.R,2)}`).join(' + ')} = <code>${fx(U,4)}</code>`;
+ if(hasB){const q=c.Ub*(+st.area);f+=`<br>Bridges: ${fx(q,2)} Btu/h·°F ÷ ${esc(st.area)} ft² = ${fx(c.Ub,4)}; overall U = <code>${fx(c.Uo,4)}</code>`}
+ $('#formula').innerHTML=f;
+ draw();save();
+}
+const sv=$('#sec');
+function draw(){
+ const W=sv.clientWidth,H=sv.clientHeight;if(!W||!H||!R)return;
+ const c=R,ls=st.layers,n=ls.length,ml=12,mr=W<520?46:60,mt=28,mb=30,pw=W-ml-mr,ph=H-mt-mb;
+ const tot=ls.reduce((a,l)=>a+(+l.t||0),0)||1,mn=tot*.045,dw=ls.map(l=>Math.max(+l.t||0,mn)),dt=dw.reduce((a,b)=>a+b,0)||1;
+ const xs=[ml];dw.forEach(d=>xs.push(xs[xs.length-1]+d/dt*pw));
+ const vals=[...c.tc,...(c.tf||[]),+st.tin,+st.tout];if(c.heat)vals.push(c.td);
+ let lo=Math.min(...vals),hi=Math.max(...vals);const pd=(hi-lo)*.1||5;lo-=pd;hi+=pd;
+ const y=t=>mt+(hi-t)/(hi-lo)*ph;
+ const ink='stroke="var(--ink)" stroke-opacity=".35" stroke-width="1" fill="none"';
+ let g=`<defs>
+ <pattern id="p-batt" width="14" height="10" patternUnits="userSpaceOnUse"><rect width="14" height="10" fill="var(--pk)"/><path d="M0 5q3.5-5 7 0t7 0" ${ink}/></pattern>
+ <pattern id="p-mw" width="14" height="10" patternUnits="userSpaceOnUse"><rect width="14" height="10" fill="var(--mw)"/><path d="M0 5q3.5-5 7 0t7 0" ${ink}/></pattern>
+ <pattern id="p-rigid" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="var(--pk2)"/><path d="M0 10L10 0M0 0L10 10" ${ink}/></pattern>
+ <pattern id="p-spray" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="var(--pk2)"/><circle cx="2" cy="2" r="1.2" fill="var(--pk)"/><circle cx="6" cy="6" r="1.6" fill="var(--pk)"/></pattern>
+ <pattern id="p-conc" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="var(--gy)"/><circle cx="3" cy="3" r="1" fill="var(--ink)" fill-opacity=".4"/><path d="M7 8l2.5-3 1.5 3.5z" fill="var(--ink)" fill-opacity=".3"/></pattern>
+ <pattern id="p-gyp" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="var(--gy2)"/><circle cx="4" cy="4" r=".8" fill="var(--ink)" fill-opacity=".35"/></pattern>
+ <pattern id="p-wood" width="12" height="14" patternUnits="userSpaceOnUse"><rect width="12" height="14" fill="var(--wd)"/><path d="M0 4q6 3 12 0M0 10q6-3 12 0" ${ink}/></pattern>
+ <pattern id="p-clad" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="var(--gy)"/><path d="M0 7L7 0" ${ink}/></pattern>
+ <pattern id="p-brick" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="var(--br)"/><path d="M0 7L7 0" ${ink}/></pattern>
+ <pattern id="p-air" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="var(--bg)"/></pattern>
+ <pattern id="p-metal" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="var(--ink)"/></pattern>
+ <pattern id="p-memb" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="var(--mute)"/></pattern></defs>`;
+ ls.forEach((l,i)=>{const x0=xs[i],w=xs[i+1]-x0;
+  g+=`<rect x="${x0}" y="${mt}" width="${w}" height="${ph}" fill="url(#p-${l.pat||'rigid'})" stroke="var(--ink)" stroke-width=".75"/>`;
+  if(l.fr==='wood'){const h=ph*Math.min(Math.max(+l.frac||0,0),100)/100;g+=`<rect x="${x0}" y="${mt+ph-h}" width="${w}" height="${h}" fill="url(#p-wood)" stroke="var(--ink)" stroke-width="1"/>`}
+  if(l.fr==='steel'){const yy=mt+ph*.8,h=Math.min(ph*.14,40);g+=`<path d="M${x0+2} ${yy-h/2}V${yy+h/2}M${x0+w-2} ${yy-h/2}V${yy+h/2}M${x0+2} ${yy}H${x0+w-2}" stroke="var(--ink)" stroke-width="3" fill="none"/>`}
+  if(w>=14)g+=`<text x="${x0+w/2}" y="${mt-9}" text-anchor="middle" class="ln">${i+1}</text>`});
+ if(!n)g+=`<text x="${ml+pw/2}" y="${mt+ph/2}" text-anchor="middle">Add a layer to draw the section</text>`;
+ const span=hi-lo,st0=[1,2,5,10,20,25,50].find(s=>span/s<=6)||100;
+ for(let t=Math.ceil(lo/st0)*st0;t<=hi;t+=st0){const yy=y(t);g+=`<line x1="${ml}" x2="${ml+pw}" y1="${yy}" y2="${yy}" stroke="var(--ink)" stroke-opacity=".12"/><text x="${ml+pw+6}" y="${yy+4}">${t}°</text>`}
+ if(c.heat){const yd=y(c.td);g+=`<line x1="${ml}" x2="${ml+pw}" y1="${yd}" y2="${yd}" stroke="var(--red)" stroke-width="2" stroke-dasharray="6 4"/><text x="${ml+pw+6}" y="${yd+4}" style="fill:var(--red)">dew</text>`}
+ if(n){if(c.tf)g+=`<polyline points="${c.tf.map((t,i)=>xs[i]+','+y(t)).join(' ')}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-dasharray="4 4"/>`;
+  g+=`<polyline points="${c.tc.map((t,i)=>xs[i]+','+y(t)).join(' ')}" fill="none" stroke="var(--blue)" stroke-width="3.5" stroke-linejoin="round"/>`;
+  if(c.heat)[c.tc,c.tf].forEach(T=>T&&T.forEach((t,i)=>{if(t<c.td)g+=`<circle cx="${xs[i]}" cy="${y(t)}" r="5" fill="var(--red)" stroke="var(--bg)" stroke-width="2"/>`}))}
+ g+=`<text x="${ml}" y="${H-10}">Exterior ${esc(st.tout)}°F</text><text x="${ml+pw}" y="${H-10}" text-anchor="end">Interior ${esc(st.tin)}°F${c.tf&&W>=420?' · dashed = framing path':''}</text>`;
+ sv.innerHTML=g;
+}
+const ro=new ResizeObserver(draw);ro.observe($('#figw'));
+function save(){try{localStorage.setItem('ufc-v1',JSON.stringify(st))}catch(e){}clearTimeout(tm);tm=setTimeout(()=>{const j=JSON.stringify(st);if(hist[hist.length-1]!==j){hist.push(j);if(hist.length>60)hist.shift()}$('#undo').disabled=hist.length<2},350)}
+function all(){rSet();rLayers();rBr();upd()}
+$('#undo').onclick=()=>{if(hist.length<2)return;clearTimeout(tm);hist.pop();st=JSON.parse(hist[hist.length-1]);rSet();rLayers();rBr();R=calc(st);upd();$('#undo').disabled=hist.length<2};
+$('#preset').onchange=e=>{const p=P[e.target.value];if(p){st=p();all()}e.target.value=''};
+document.querySelectorAll('[data-s]').forEach(el=>el.addEventListener('input',()=>{const k=el.dataset.s,v=el.value;
+ st[k]=['name','type','meth'].includes(k)?v:(v===''?'':+v);
+ if(k==='type'){st.ri=v==='roof'?.61:v==='floor'?.92:.68;$('#s-ri').value=String(st.ri)}
+ upd()}));
+$('#layers').addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)return;const i=+el.closest('[data-i]').dataset.i,l=st.layers[i];
+ if(k==='m'){const d=MAT[el.value];Object.assign(l,{m:el.value},d);rLayers();upd();return}
+ if(k==='fr'||k==='mode'){l[k]=el.value;rLayers();upd();return}
+ l[k]=['name','sd','ss'].includes(k)?el.value:(el.value===''?'':+el.value);
+ upd()});
+$('#layers').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const i=+b.closest('[data-i]').dataset.i,a=b.dataset.a,ls=st.layers;
+ if(a==='del')ls.splice(i,1);if(a==='dup')ls.splice(i+1,0,JSON.parse(JSON.stringify(ls[i])));
+ if(a==='up'&&i>0)[ls[i-1],ls[i]]=[ls[i],ls[i-1]];if(a==='dn'&&i<ls.length-1)[ls[i+1],ls[i]]=[ls[i],ls[i+1]];
+ rLayers();upd()});
+$('#addL').onclick=()=>{st.layers.push(L('custom'));rLayers();upd();const c=$('#layers').lastElementChild;c&&c.querySelector('select').focus()};
+$('#addLin').onclick=()=>{st.br.push({n:'Linear bridge',k:'lin',v:0,q:0,u:'si'});rBr();upd()};
+$('#addPt').onclick=()=>{st.br.push({n:'Point bridge',k:'pt',v:0,q:0,u:'si'});rBr();upd()};
+$('#brs').addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k)return;const b=st.br[+el.closest('[data-i]').dataset.i];b[k]=['n','u'].includes(k)?el.value:(el.value===''?'':+el.value);upd()});
+$('#brs').addEventListener('click',e=>{const b=e.target.closest('[data-a=bdel]');if(!b)return;st.br.splice(+b.closest('[data-i]').dataset.i,1);rBr();upd()});
+function report(){const c=R,o=[`${st.name} (${st.type})`,`Method: ${st.meth==='iso'?'isothermal planes':'parallel path'}`,'Layers, exterior to interior:'];
+ st.layers.forEach((l,i)=>{const r=c.rows[i];o.push(`  ${i+1}. ${l.name}, ${+l.t} in, ${l.fr==='steel'?`R-${fx(r.R,2)} rated / R-${fx(r.rc,2)} effective (steel ${l.sd}" @ ${l.ss}")`:l.fr==='wood'?`R-${fx(r.rc,2)} cavity / R-${fx(r.rf,2)} framing at ${+l.frac}%`:`R-${fx(r.R,2)}`}`)});
+ o.push(`Air films: outside R-${st.ro}, inside R-${st.ri}`,`Clear-field U-${fx(c.U,3)} (R-${fx(1/c.U,1)} effective; ${fx(c.U*5.6783,3)} W/m²K)`);
+ if(st.br.length){st.br.forEach(b=>o.push(`  ${b.k==='lin'?'ψ':'χ'} ${b.n}: ${b.v} ${b.k==='lin'?(b.u==='si'?'W/m·K':'Btu/h·ft·°F'):(b.u==='si'?'W/K':'Btu/h·°F')} × ${b.q}${b.k==='lin'?' ft':''}`));o.push(`Overall U-${fx(c.Uo,3)} (R-${fx(1/c.Uo,1)} effective) over ${st.area} ft²`)}
+ if(st.target>0)o.push(`Target U-${st.target}: ${c.Uo<=st.target?'meets':'misses'}`);
+ o.push('Typical material values; verify against product data and the compliance method (Title 24 JA4 / CBECC).');return o.join('\n')}
+async function copy(t,msg){$('#js').value=t;try{await navigator.clipboard.writeText(t);$('#svmsg').textContent=msg}catch(e){$('#svmsg').textContent='Clipboard blocked here. The text is in the box above; select and copy it.'}}
+$('#copyRep').onclick=()=>{copy(report(),'Report copied.');$('#js').scrollIntoView({block:'center'})};
+$('#cpJ').onclick=()=>copy(JSON.stringify(st,null,1),'Assembly JSON copied.');
+function load(t){try{const j=JSON.parse(t);if(!j||!Array.isArray(j.layers))throw 0;st=Object.assign({},base,j,{br:Array.isArray(j.br)?j.br:[]});all();$('#svmsg').textContent='Assembly loaded.'}catch(e){$('#svmsg').textContent='That is not a saved assembly from this calculator.'}}
+$('#ldJ').onclick=()=>load($('#js').value);
+$('#fileJ').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(load)};
+all();
+}
+</script>
+</body></html>
