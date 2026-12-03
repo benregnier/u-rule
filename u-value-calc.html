@@ -171,10 +171,10 @@ function dew(tf,rh){const t=(tf-32)/1.8,a=17.62,b=243.12,g=Math.log(Math.max(rh,
 function prof(rs,ri,ro,tin,tout){const Rt=ri+ro+rs.reduce((a,b)=>a+b,0);const q=(tin-tout)/Math.max(Rt,1e-6);let x=tout+q*ro;const T=[x];rs.forEach(r=>{x+=q*r;T.push(x)});return T}
 function calc(s){
  const ri=+s.ri||0,ro=+s.ro||0;
- const rows=s.layers.map(l=>{const R=lr(l);let rc=R,rf=R,f=0,F=null;
-  if(l.fr==='steel'){F=sF(l,R);const e=+l.ov>0?+l.ov:F*R;rc=rf=e}
+ const rows=s.layers.map(l=>{const R=lr(l);let rc=R,rf=R,f=0,F=null,rs=null;
+  if(l.fr==='steel'){F=sF(l,R);const e=+l.ov>0?+l.ov:F*R;rc=rf=e;rs=(+l.t||0)/312}
   else if(l.fr==='wood'){f=Math.min(Math.max(+l.frac||0,0),100)/100;rf=(+l.rpif||0)*(+l.t||0)}
-  return{R,rc,rf,f,F,iso:f>0?par(f,rf,rc):rc}});
+  return{R,rc,rf,f,F,rs,iso:f>0?par(f,rf,rc):rc}});
  const fi=rows.map((r,i)=>r.f>0?i:-1).filter(i=>i>=0).slice(0,6);
  const paths=[];let U=0;
  if(s.meth==='iso'){const R=ri+ro+rows.reduce((t,r)=>t+r.iso,0);U=1/Math.max(R,1e-6);paths.push({a:1,R})}
@@ -183,7 +183,8 @@ function calc(s){
  const A=+s.area||0,Ub=A>0?q/A:0;
  const tin=+s.tin,tout=+s.tout;
  const tc=prof(rows.map(r=>r.rc),ri,ro,tin,tout);
- const tf=fi.length?prof(rows.map(r=>r.f>0?r.rf:r.rc),ri,ro,tin,tout):null;
+ const stl=rows.some(r=>r.rs!=null);
+ const tf=fi.length||stl?prof(rows.map(r=>r.f>0?r.rf:(r.rs!=null?r.rs:r.rc)),ri,ro,tin,tout):null;
  const td=dew(tin,+s.rh||50);
  return{rows,U,paths,Ub,Uo:U+Ub,tc,tf,td,ri,ro,heat:tin>tout,framed:fi.length>0,steel:rows.some(r=>r.F!=null),
   Rcav:ri+ro+rows.reduce((t,r)=>t+r.rc,0)}
@@ -254,11 +255,11 @@ function upd(){
  const m=[];const lab=k=>k===0?'the exterior surface':k===st.layers.length?'the interior surface':`the interface between layers ${k} and ${k+1}`;
  if(!c.heat)m.push(['','Outdoor is at or above indoor, so the dew-point check (heating season) is skipped.']);
  else{const chk=(T,nm)=>{let k=-1;for(let i=T.length-1;i>=0;i--)if(T[i]<c.td){k=i;break}return k<0?null:`On the ${nm}, ${lab(k)} reaches ${deg(T[k])}, below the indoor dew point of ${deg(c.td)}. Check vapor control there.`;};
-  const a=chk(c.tc,'cavity path'),b=c.tf?chk(c.tf,'framing path'):null;
+  const a=chk(c.tc,'cavity path'),b=c.tf?chk(c.tf,c.steel&&!c.framed?'steel stud line':'framing path'):null;
   if(a)m.push(['warn',a]);if(b)m.push(['warn',b]);
   if(!a&&!b)m.push(['',`Every interface stays above the indoor dew point of ${deg(c.td)} (${st.tin}°F, ${st.rh}% RH).`]);}
  if(c.framed&&ok)m.push(['',`Framing cuts the cavity-path R-${fx(c.Rcav,1)} to R-${fx(1/U,1)} for the whole assembly (${fx((1-1/U/c.Rcav)*100,0)}% loss).`]);
- if(c.steel)m.push(['','Steel framing uses the IECC / 90.1 correction factors. For Title 24, confirm against CBECC or JA4.']);
+ if(c.steel)m.push(['','Steel framing uses the IECC / 90.1 correction factors. For Title 24, confirm against CBECC or JA4.'],['','The dashed line through the steel stud treats the stud as a 1-D steel path (R ≈ 0). Real flanges run a little warmer because heat spreads sideways, so read it as a conservative bound. It does not change the U-factor.']);
  const iv=st.layers.findIndex(l=>l.m==='airv');if(iv>0&&(st.layers.slice(0,iv).some((l,i)=>c.rows[i].R>0)||+st.ro!==.68))m.push(['warn','With a ventilated cavity, remove the layers outboard of it and set the outside film to R-0.68.']);
  $('#msgs').innerHTML=m.map(([k,t])=>`<p class="${k}">${esc(t)}</p>`).join('');
  // worked table
@@ -311,7 +312,7 @@ function draw(){
  if(n){if(c.tf)g+=`<polyline points="${c.tf.map((t,i)=>xs[i]+','+y(t)).join(' ')}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-dasharray="4 4"/>`;
   g+=`<polyline points="${c.tc.map((t,i)=>xs[i]+','+y(t)).join(' ')}" fill="none" stroke="var(--blue)" stroke-width="3.5" stroke-linejoin="round"/>`;
   if(c.heat)[c.tc,c.tf].forEach(T=>T&&T.forEach((t,i)=>{if(t<c.td)g+=`<circle cx="${xs[i]}" cy="${y(t)}" r="5" fill="var(--red)" stroke="var(--bg)" stroke-width="2"/>`}))}
- g+=`<text x="${ml}" y="${H-10}">Exterior ${esc(st.tout)}°F</text><text x="${ml+pw}" y="${H-10}" text-anchor="end">Interior ${esc(st.tin)}°F${c.tf&&W>=420?' · dashed = framing path':''}</text>`;
+ g+=`<text x="${ml}" y="${H-10}">Exterior ${esc(st.tout)}°F</text><text x="${ml+pw}" y="${H-10}" text-anchor="end">Interior ${esc(st.tin)}°F${c.tf&&W>=420?' · dashed = '+(c.steel&&!c.framed?'steel stud line':'framing path'):''}</text>`;
  sv.innerHTML=g;
 }
 const ro=new ResizeObserver(draw);ro.observe($('#figw'));
